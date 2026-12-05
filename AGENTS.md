@@ -42,9 +42,11 @@ src/MonDdc.cs                 # DDC/CI-Klasse, gemeinsam fuer App und Skripte
 src/DisplaySwitcher/          # WinForms-App (.NET 10)
   Core/                       # testbare Logik, ohne Hardware und ohne UI
   Platform/                   # echte Hardware (DdcMonitorControl) und Registry (RegistryRunKey)
-  Ui/                         # MainForm, TrayIconFactory
+  Ui/                         # MainForm, AppIcon (laedt das eingebettete Icon)
+  Assets/DisplaySwitcher.ico  # App-Icon, erzeugt von tools/New-AppIcon.ps1
 tests/DisplaySwitcher.Tests/  # xUnit
 scripts/                      # PowerShell-Skripte und .cmd-Starter (Fallback)
+tools/New-AppIcon.ps1         # zeichnet das Icon neu (Monitor + Wechselpfeile), plus Vorschau-PNG
 docs/superpowers/             # Design und Plan
 ```
 
@@ -54,6 +56,11 @@ docs/superpowers/             # Design und Plan
   **Einstellungen** (Monitor, Quellen-Tabelle: Name + Anschluss aus Liste, z. B. „HDMI 1“, „Beim Schließen in den Infobereich“,
   „Mit Windows starten“).
 - Icon im Infobereich: Doppelklick öffnet, Rechtsklick schaltet um oder beendet.
+- Tab **Info**: Version (`<Version>` im csproj, plus Git-Commit), Build-Zeitpunkt (AssemblyMetadata
+  `BuildTimestamp`), Exe-Pfad, Link zum Repository. Version bei Releases im csproj erhöhen.
+- Nach jedem Umschalten liest `SwitchService.VerifyAsync` den Eingang 10 s lang alle 0,5 s nach
+  (ohne erneut umzuschalten). Springt der Monitor zurück, weil die Quelle kein Signal liefert
+  (z. B. Switch 2 im Standby), meldet die App das (Statuszeile, bei verstecktem Fenster Sprechblase).
 - Einstellungen: `%APPDATA%\DisplaySwitcher\settings.json`. Kaputte Datei → Standardwerte.
 - Autostart: `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, Wert `DisplaySwitcher`, Argument `--tray`.
 - Nur eine Instanz (Mutex `Local\DisplaySwitcher.SingleInstance`).
@@ -98,12 +105,14 @@ per `.editorconfig` nur für diese Datei abgeschaltet (kein `#nullable` möglich
 - `Switch2.cmd`: Doppelklick-Starter, schaltet auf HDMI1 (Switch 2) und schließt nach 3 Sekunden.
 - `DP.cmd`: Doppelklick-Starter, schaltet zurück auf DP, wartet mit `pause` auf eine Taste.
 
-## Hinweis zum Verlust des Monitors
+## Monitor-Einstellung: Eingangswahl muss auf Auto stehen
 
-Ursprüngliche Annahme: Nach dem Wechsel weg von DP verliert Windows den Monitor, und
-Zurückschalten geht nur per OSD-Taste. Der Test vom 2026-12-05 widerlegt das für DP und HDMI1.
-Falls `MonDdc.Find` den Monitor doch einmal nicht findet (Exit-Code `1`), bleibt die
-OSD-Taste der Rückweg.
+- **Auto-Eingang (Werkseinstellung):** Zurückschalten auf DP per DDC/CI funktioniert (getestet
+  2026-12-05). Nachteil: Liefert die neue Quelle kein Signal (Switch 2 im Standby), springt der
+  Monitor nach einigen Sekunden von selbst zurück. Die App erkennt das (`SwitchService.VerifyAsync`).
+- **Fester Eingang:** Ist HDMI aktiv, antwortet der Monitor über DP nicht mehr auf DDC/CI
+  („VCP lesen fehlgeschlagen“), Schreiben wird ignoriert. Zurück nur per OSD-Taste.
+  Vom Benutzer am 2026-12-05 beobachtet. Nicht verwenden.
 
 ## Konventionen
 

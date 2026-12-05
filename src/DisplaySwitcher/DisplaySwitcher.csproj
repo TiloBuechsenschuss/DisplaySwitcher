@@ -7,11 +7,25 @@
     <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>DisplaySwitcher</RootNamespace>
+    <ApplicationIcon>Assets\DisplaySwitcher.ico</ApplicationIcon>
+    <Version>0.1.0</Version>
+    <RepositoryUrl>https://github.com/TiloBuechsenschuss/DisplaySwitcher</RepositoryUrl>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Fuer den Info-Tab. Der Zeitstempel aendert sich bei jedem Build. Das SDK haengt den Git-Commit
+         an die Version und schreibt RepositoryUrl selbst als AssemblyMetadata. -->
+    <AssemblyMetadata Include="BuildTimestamp" Value="$([System.DateTime]::UtcNow.ToString('o'))" />
+  </ItemGroup>
 
   <ItemGroup>
     <!-- Gemeinsam mit den PowerShell-Skripten; bleibt C# 5 und ASCII. -->
     <Compile Include="..\MonDdc.cs" Link="Native\MonDdc.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Erzeugt von tools/New-AppIcon.ps1 -->
+    <EmbeddedResource Include="Assets\DisplaySwitcher.ico" LogicalName="DisplaySwitcher.Assets.DisplaySwitcher.ico" />
   </ItemGroup>
 
   <ItemGroup>

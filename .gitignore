@@ -16,3 +16,6 @@ dist/
 obj/
 .vs/
 *.user
+
+# Icon-Vorschau von tools/New-AppIcon.ps1
+*-preview.png

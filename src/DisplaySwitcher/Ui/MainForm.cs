@@ -14,6 +14,7 @@ internal sealed class MainForm : Form
     private bool _allowShow;
     private bool _exiting;
     private bool _autostartLoaded;
+    private CancellationTokenSource? _verifyCts;
 
     private readonly NotifyIcon _tray;
     private readonly ContextMenuStrip _trayMenu = new();
@@ -59,7 +60,7 @@ internal sealed class MainForm : Form
         _allowShow = !startHidden;
 
         Text = "DisplaySwitcher";
-        Icon = TrayIconFactory.Create();
+        Icon = AppIcon.LoadAll();
         FormBorderStyle = FormBorderStyle.FixedSingle;
         MaximizeBox = false;
         StartPosition = FormStartPosition.CenterScreen;
@@ -69,13 +70,14 @@ internal sealed class MainForm : Form
         BuildSwitchTab();
         _tabs.TabPages.Add(_switchPage);
         BuildSettingsTab();
+        _tabs.TabPages.Add(InfoTab.Create(BuildInfo.FromAssembly(typeof(MainForm).Assembly), Environment.ProcessPath ?? Application.ExecutablePath));
         _tabs.SelectedIndexChanged += (_, _) => { if (_tabs.SelectedTab == _switchPage) RefreshState(); };
         Controls.Add(_tabs);
         Controls.Add(BuildBottomBar());
         _tabs.BringToFront(); // Fill-docked control must come last in docking order
 
         _trayMenu.Opening += (_, e) => { BuildTrayMenu(); e.Cancel = false; };
-        _tray = new NotifyIcon { Icon = Icon, Text = "DisplaySwitcher", ContextMenuStrip = _trayMenu, Visible = true };
+        _tray = new NotifyIcon { Icon = AppIcon.Load(SystemInformation.SmallIconSize), Text = "DisplaySwitcher", ContextMenuStrip = _trayMenu, Visible = true };
         _tray.DoubleClick += (_, _) => ShowFromTray();
 
         LoadSettingsTab();
@@ -117,6 +119,7 @@ internal sealed class MainForm : Form
     {
         if (disposing)
         {
+            _verifyCts?.Cancel();
             _tray.Dispose();
             _trayMenu.Dispose();
         }
@@ -195,6 +198,14 @@ internal sealed class MainForm : Form
         layout.Controls.Add(refresh, 0, 3);
         layout.Controls.Add(_statusLabel, 0, 4);
         _switchPage.Controls.Add(layout);
+
+        // AutoSize labels only wrap with a maximum width; keep it at the tab's inner width.
+        layout.SizeChanged += (_, _) =>
+        {
+            var width = Math.Max(50, layout.ClientSize.Width - layout.Padding.Horizontal - 6);
+            foreach (var label in new[] { _monitorLabel, _inputLabel, _statusLabel })
+                label.MaximumSize = new Size(width, 0);
+        };
     }
 
     private void BuildSwitchButtons()
@@ -225,7 +236,7 @@ internal sealed class MainForm : Form
                 ? $"Aktueller Eingang: {src.Name} ({InputPorts.Describe(v)})"
                 : $"Aktueller Eingang: {InputPorts.Describe(v)}"
             : "Aktueller Eingang: unbekannt";
-        _statusLabel.Text = state.Error ?? "";
+        SetStatus(state.Error ?? "", Color.DarkRed);
 
         foreach (Button b in _buttonPanel.Controls)
         {
@@ -239,15 +250,60 @@ internal sealed class MainForm : Form
 
     private async void SwitchTo(InputSource source)
     {
+        _verifyCts?.Cancel();
         var result = _service.SwitchTo(source);
-        _statusLabel.Text = result.Success ? "" : result.Message;
-        if (!result.Success && !Visible)
-            _tray.ShowBalloonTip(3000, "DisplaySwitcher", result.Message, ToolTipIcon.Error);
-
-        // The monitor reports the new input only after a moment.
         RefreshState();
-        await Task.Delay(1500);
-        if (!IsDisposed) RefreshState();
+
+        if (!result.Success)
+        {
+            SetStatus(result.Message, Color.DarkRed);
+            NotifyIfHidden(result.Message, ToolTipIcon.Error);
+            return;
+        }
+        if (!result.Written)
+        {
+            SetStatus(result.Message, SystemColors.ControlText);
+            return;
+        }
+
+        // Watch the input for a while: without a signal the monitor jumps back on its own.
+        var cts = _verifyCts = new CancellationTokenSource();
+        SetStatus($"{result.Message} Prüfe Signal …", SystemColors.ControlText);
+        try
+        {
+            var verify = await _service.VerifyAsync(source, cts.Token);
+            if (IsDisposed) return;
+            RefreshState();
+            if (verify.Outcome == VerifyOutcome.Held)
+            {
+                SetStatus(verify.Message, Color.DarkGreen);
+            }
+            else
+            {
+                SetStatus(verify.Message, Color.DarkOrange);
+                NotifyIfHidden(verify.Message, ToolTipIcon.Warning);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // A newer switch replaced this check, or the app is closing.
+        }
+        finally
+        {
+            if (_verifyCts == cts) _verifyCts = null;
+            cts.Dispose();
+        }
+    }
+
+    private void SetStatus(string text, Color color)
+    {
+        _statusLabel.ForeColor = color;
+        _statusLabel.Text = text;
+    }
+
+    private void NotifyIfHidden(string message, ToolTipIcon icon)
+    {
+        if (!Visible) _tray.ShowBalloonTip(5000, "DisplaySwitcher", message, icon);
     }
 
     // ---------- Tab "Einstellungen" ----------

@@ -56,6 +56,8 @@ Das Skript bricht ab, solange DisplaySwitcher läuft: vorher über das Tray-Men�
 2. Tab **Einstellungen**: Monitor wählen, Quellen mit Namen und Anschluss eintragen
    (Standard: „PC“ = DisplayPort 1, „Switch 2“ = HDMI 1), **Speichern**.
 3. Tab **Umschalten** oder Rechtsklick auf das Icon: Quelle wählen.
+4. Tab **Info**: Version, Commit, Build-Zeitpunkt und Pfad der laufenden Exe, um zu prüfen,
+   ob die neu gebaute Version läuft.
 
 Minimieren oder Schließen legt die App in den Infobereich (abschaltbar). Beenden über das
 Icon-Menü. Es läuft immer nur eine Instanz.
@@ -82,6 +84,7 @@ src/MonDdc.cs                 DDC/CI-Zugriff, gemeinsam für App und Skripte
 src/DisplaySwitcher/          WinForms-App (Core = Logik, Platform = Hardware/Registry, Ui)
 tests/DisplaySwitcher.Tests/  xUnit-Tests
 scripts/                      PowerShell-Skripte
+tools/New-AppIcon.ps1         erzeugt das App-Icon neu
 docs/                         Design und Plan
 ```
 
@@ -94,3 +97,5 @@ Hinweise für Entwickler und Coding-Agents stehen in [AGENTS.md](AGENTS.md).
 - **Build schlägt fehl, Datei gesperrt:** DisplaySwitcher läuft noch. Über das Tray-Menü beenden.
 - **„Monitor nicht gefunden“ oder „VCP lesen fehlgeschlagen“:** DDC/CI im Monitor-Menü prüfen und
   in den Einstellungen den richtigen Monitor wählen.
+- **Zurückschalten auf den PC klappt nicht:** Im Monitor-Menü die Eingangswahl auf **Auto** stellen.
+  Mit festem Eingang reagiert der Monitor nicht auf DDC/CI, solange ein anderer Eingang aktiv ist.
