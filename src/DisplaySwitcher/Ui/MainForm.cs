@@ -64,13 +64,15 @@ internal sealed class MainForm : Form
         MaximizeBox = false;
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.Font;
-        ClientSize = new Size(400, 330);
+        ClientSize = new Size(400, 370);
 
         BuildSwitchTab();
         _tabs.TabPages.Add(_switchPage);
         BuildSettingsTab();
         _tabs.SelectedIndexChanged += (_, _) => { if (_tabs.SelectedTab == _switchPage) RefreshState(); };
         Controls.Add(_tabs);
+        Controls.Add(BuildBottomBar());
+        _tabs.BringToFront(); // Fill-docked control must come last in docking order
 
         _trayMenu.Opening += (_, e) => { BuildTrayMenu(); e.Cancel = false; };
         _tray = new NotifyIcon { Icon = Icon, Text = "DisplaySwitcher", ContextMenuStrip = _trayMenu, Visible = true };
@@ -154,6 +156,22 @@ internal sealed class MainForm : Form
         _trayMenu.Items.Add(new ToolStripSeparator());
         _trayMenu.Items.Add("Öffnen", null, (_, _) => ShowFromTray());
         _trayMenu.Items.Add("Beenden", null, (_, _) => ExitApp());
+    }
+
+    // Bottom bar below the tabs with "Beenden" on the right; quits completely, unlike closing.
+    private Control BuildBottomBar()
+    {
+        var bar = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Bottom,
+            FlowDirection = FlowDirection.RightToLeft,
+            AutoSize = true,
+            Padding = new Padding(6),
+        };
+        var exit = new Button { Text = "Beenden", AutoSize = true };
+        exit.Click += (_, _) => ExitApp();
+        bar.Controls.Add(exit);
+        return bar;
     }
 
     // ---------- Tab "Umschalten" ----------
