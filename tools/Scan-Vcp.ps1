@@ -18,6 +18,8 @@ param(
 $ErrorActionPreference = 'Stop'
 
 if ($Compare) {
+    # Mit -File kommt "a.csv,b.csv" als ein String an.
+    $Compare = @($Compare | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
     $a = @{}; Import-Csv $Compare[0] | ForEach-Object { $a[$_.Code] = $_.Value }
     $b = @{}; Import-Csv $Compare[1] | ForEach-Object { $b[$_.Code] = $_.Value }
     $codes = @($a.Keys) + @($b.Keys) | Sort-Object -Unique

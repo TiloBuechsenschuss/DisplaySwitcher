@@ -47,6 +47,7 @@ src/DisplaySwitcher/          # WinForms-App (.NET 10)
 tests/DisplaySwitcher.Tests/  # xUnit
 scripts/                      # PowerShell-Skripte und .cmd-Starter (Fallback)
 tools/New-AppIcon.ps1         # zeichnet das Icon neu (Monitor + Wechselpfeile), plus Vorschau-PNG
+tools/Scan-Vcp.ps1            # liest alle VCP-Codes (nur lesen) und vergleicht zwei Scans
 docs/superpowers/             # Design und Plan
 ```
 
@@ -113,6 +114,9 @@ per `.editorconfig` nur für diese Datei abgeschaltet (kein `#nullable` möglich
 - **Fester Eingang:** Ist HDMI aktiv, antwortet der Monitor über DP nicht mehr auf DDC/CI
   („VCP lesen fehlgeschlagen“), Schreiben wird ignoriert. Zurück nur per OSD-Taste.
   Vom Benutzer am 2026-12-05 beobachtet. Nicht verwenden.
+- Die Eingangswahl Auto/fest ist **nicht per DDC/CI schaltbar**: Scan aller 256 VCP-Codes vor und
+  nach dem Umstellen im OSD ergab keinen Unterschied (2026-12-05, `tools/Scan-Vcp.ps1`). Die drei-Byte-
+  Codes aus den Capabilities (`E2A0xx`, `F8E1xx`) sind über `dxva2` nicht erreichbar.
 
 ## Konventionen
 
@@ -137,6 +141,6 @@ per `.editorconfig` nur für diese Datei abgeschaltet (kein `#nullable` möglich
 ## Ausbauideen
 
 - Globaler Hotkey (Toggle PC/Switch 2).
-- Weitere VCP-Codes: Helligkeit (`0x10`), Kontrast (`0x12`), Lautstärke (`0x62`), Power (`0xD6`).
+- (Verworfen 2026-12-05: Regler für Helligkeit, Lautstärke usw. – dafür nutzt der Benutzer AOC G-Menu.)
 - Profile je Quelle (z. B. Switch 2: andere Helligkeit, Lautstärke).
 - Windows-Anzeigekonfiguration mitschalten (Monitor 3 deaktivieren/aktivieren, Fenster verschieben).
