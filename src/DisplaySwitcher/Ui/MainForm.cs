@@ -36,6 +36,16 @@ internal sealed class MainForm : Form
         RowHeadersWidth = 24,
         AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
     };
+    private readonly DataGridViewComboBoxColumn _portColumn = new()
+    {
+        Name = "Port",
+        HeaderText = "Anschluss",
+        ValueMember = nameof(InputPort.Value),
+        DisplayMember = nameof(InputPort.Name),
+        ValueType = typeof(int),
+        FillWeight = 35,
+        DisplayStyle = DataGridViewComboBoxDisplayStyle.DropDownButton,
+    };
     private readonly CheckBox _closeToTrayBox = new() { Text = "Beim Schließen in den Infobereich", AutoSize = true };
     private readonly CheckBox _autostartBox = new() { Text = "Mit Windows starten", AutoSize = true };
 
@@ -176,7 +186,7 @@ internal sealed class MainForm : Form
         {
             var button = new Button
             {
-                Text = $"{source.Name}\n0x{HexValue.Format(source.Value)}",
+                Text = $"{source.Name}\n{InputPorts.Describe(source.Value)}",
                 Size = new Size(170, 60),
                 Tag = source,
             };
@@ -193,7 +203,9 @@ internal sealed class MainForm : Form
             ? $"Monitor: {m.DeviceName}  {m.EdidId}  {m.Model}".TrimEnd()
             : $"Monitor: {_settings.MonitorEdidId} ({_settings.MonitorDeviceName})";
         _inputLabel.Text = state.CurrentValue is { } v
-            ? $"Aktueller Eingang: 0x{HexValue.Format(v)} {state.CurrentSource?.Name ?? "?"}"
+            ? state.CurrentSource is { } src
+                ? $"Aktueller Eingang: {src.Name} ({InputPorts.Describe(v)})"
+                : $"Aktueller Eingang: {InputPorts.Describe(v)}"
             : "Aktueller Eingang: unbekannt";
         _statusLabel.Text = state.Error ?? "";
 
@@ -239,7 +251,8 @@ internal sealed class MainForm : Form
         reloadMonitors.Click += (_, _) => FillMonitorCombo(SelectedMonitorKey());
 
         _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Name", HeaderText = "Quelle", FillWeight = 65 });
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Value", HeaderText = "Wert (hex)", FillWeight = 35 });
+        _grid.Columns.Add(_portColumn);
+        _grid.DataError += (_, e) => e.ThrowException = false;
 
         var save = new Button { Text = "Speichern", AutoSize = true };
         save.Click += (_, _) => SaveSettings();
@@ -261,8 +274,9 @@ internal sealed class MainForm : Form
         FillMonitorCombo((_settings.MonitorEdidId, _settings.MonitorDeviceName));
 
         _grid.Rows.Clear();
+        _portColumn.DataSource = InputPorts.ForSelection(_settings.Sources.Select(s => s.Value)).ToList();
         foreach (var s in _settings.Sources)
-            _grid.Rows.Add(s.Name, HexValue.Format(s.Value));
+            _grid.Rows.Add(s.Name, s.Value);
 
         _closeToTrayBox.Checked = _settings.CloseToTray;
         _autostartLoaded = _autostart.IsEnabled;
@@ -312,16 +326,16 @@ internal sealed class MainForm : Form
         {
             if (row.IsNewRow) continue;
             var name = (row.Cells[0].Value as string)?.Trim() ?? "";
-            var hex = row.Cells[1].Value as string;
-            if (name.Length == 0 && string.IsNullOrWhiteSpace(hex)) continue;
+            var port = row.Cells[1].Value as int?;
+            if (name.Length == 0 && port is null) continue;
             if (name.Length == 0)
             {
                 ShowError($"Zeile {row.Index + 1}: Name fehlt.");
                 return;
             }
-            if (!HexValue.TryParse(hex, out var value))
+            if (port is not { } value)
             {
-                ShowError($"Zeile {row.Index + 1}: „{hex}“ ist kein Hex-Wert von 00 bis FF.");
+                ShowError($"Zeile {row.Index + 1}: Anschluss fehlt.");
                 return;
             }
             sources.Add(new InputSource(name, value));

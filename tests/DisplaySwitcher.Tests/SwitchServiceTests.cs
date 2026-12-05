@@ -82,6 +82,7 @@ public class SwitchServiceTests
     {
         var result = _service.SwitchTo(Switch2);
         Assert.True(result.Success);
+        Assert.Equal("Umgeschaltet auf Switch 2 (HDMI 1).", result.Message);
         Assert.Equal([(Monitor3.DeviceName, 0x11)], _fake.Writes);
     }
 

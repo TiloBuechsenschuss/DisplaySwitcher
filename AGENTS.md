@@ -51,7 +51,7 @@ docs/superpowers/             # Design und Plan
 ### App (`src/DisplaySwitcher`)
 
 - Fenster mit zwei Tabs: **Umschalten** (ein Knopf pro Quelle, aktueller Eingang) und
-  **Einstellungen** (Monitor, Quellen-Tabelle mit Hex-Werten, „Beim Schließen in den Infobereich“,
+  **Einstellungen** (Monitor, Quellen-Tabelle: Name + Anschluss aus Liste, z. B. „HDMI 1“, „Beim Schließen in den Infobereich“,
   „Mit Windows starten“).
 - Icon im Infobereich: Doppelklick öffnet, Rechtsklick schaltet um oder beendet.
 - Einstellungen: `%APPDATA%\DisplaySwitcher\settings.json`. Kaputte Datei → Standardwerte.

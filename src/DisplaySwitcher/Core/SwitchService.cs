@@ -43,7 +43,7 @@ public sealed class SwitchService(IMonitorControl control, Func<AppSettings> set
         try
         {
             control.WriteInput(state.Monitor, source.Value);
-            return new SwitchResult(true, $"Umgeschaltet auf {source.Name} (0x{HexValue.Format(source.Value)}).");
+            return new SwitchResult(true, $"Umgeschaltet auf {source.Name} ({InputPorts.Describe(source.Value)}).");
         }
         catch (Exception e)
         {
