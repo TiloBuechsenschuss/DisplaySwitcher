@@ -20,7 +20,7 @@ param(
 # mit -Info den aktuellen Wert auslesen und hier anpassen.
 $Eingaenge = @{ DP = 0x0F; HDMI1 = 0x11; HDMI2 = 0x12 }   # PC = DP, Switch 2 = HDMI1 (getestet)
 
-if (-not ('MonDdc' -as [type])) { Add-Type -Path (Join-Path $PSScriptRoot 'MonDdc.cs') }
+if (-not ('MonDdc' -as [type])) { Add-Type -Path (Join-Path $PSScriptRoot '..\src\MonDdc.cs') }
 
 $deviceName = $null
 $hMon = [MonDdc]::Find($MonitorId, [ref]$deviceName)

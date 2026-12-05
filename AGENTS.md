@@ -26,22 +26,68 @@ Weitere Funktionen (siehe „Ausbauideen“) sollen dazukommen.
 Capabilities von Monitor 3 (gelesen 2026-12-05): `60(0F 11 12)` für Eingänge, außerdem
 `10` Helligkeit, `12` Kontrast, `62` Lautstärke, `D6(01 04 05)` Power, `DC` Bildmodus.
 
-**Getestet am 2026-12-05 mit `Monitor-Interaktiv.ps1`:** Wechsel zwischen `0x0F` (DP, PC) und
+**Getestet am 2026-12-05 mit `scripts/Monitor-Interaktiv.ps1`:** Wechsel zwischen `0x0F` (DP, PC) und
 `0x11` (HDMI1, Switch 2) funktioniert in beide Richtungen per DDC/CI. Windows behält den Monitor
 auch auf HDMI1, daher klappt das Zurückschalten auf DP per Skript.
 
 Weitere Monitore am PC: zwei AOC 27G1G4 (EDID `AOC2701`, gleiche ID). Unterscheidung nur über
 den Device-Namen (`\\.\DISPLAY1`, `\\.\DISPLAY2`), nicht über die EDID-ID.
 
-## Dateien
+## Struktur
 
-- `MonDdc.cs`: gemeinsame C#-Klasse (P/Invoke auf `user32.dll` und `dxva2.dll`). Skripte laden
-  sie mit `Add-Type -Path (Join-Path $PSScriptRoot 'MonDdc.cs')`. Muss mit dem C#-5-Compiler
-  von PowerShell 5.1 kompilieren.
-  - `MonDdc.List()` liefert alle aktiven Monitore als `MonInfo` (Nr, HMonitor, DeviceName, EdidId, Größe, Primary).
-  - `MonDdc.Find(edidId, out deviceName)` sucht das `HMONITOR` zu einer EDID-ID.
-  - `MonDdc.Read` / `MonDdc.Write` lesen bzw. schreiben einen VCP-Wert.
-  - `MonDdc.Capabilities` liest den MCCS-Capabilities-String (dauert ca. 1–2 s).
+```
+DisplaySwitcher.slnx
+nuget.config                  # Paketquelle nuget.org (die globale NuGet-Konfiguration hat keine)
+src/MonDdc.cs                 # DDC/CI-Klasse, gemeinsam fuer App und Skripte
+src/DisplaySwitcher/          # WinForms-App (.NET 10)
+  Core/                       # testbare Logik, ohne Hardware und ohne UI
+  Platform/                   # echte Hardware (DdcMonitorControl) und Registry (RegistryRunKey)
+  Ui/                         # MainForm, TrayIconFactory
+tests/DisplaySwitcher.Tests/  # xUnit
+scripts/                      # PowerShell-Skripte und .cmd-Starter (Fallback)
+docs/superpowers/             # Design und Plan
+```
+
+### App (`src/DisplaySwitcher`)
+
+- Fenster mit zwei Tabs: **Umschalten** (ein Knopf pro Quelle, aktueller Eingang) und
+  **Einstellungen** (Monitor, Quellen-Tabelle mit Hex-Werten, „Beim Schließen in den Infobereich“,
+  „Mit Windows starten“).
+- Icon im Infobereich: Doppelklick öffnet, Rechtsklick schaltet um oder beendet.
+- Einstellungen: `%APPDATA%\DisplaySwitcher\settings.json`. Kaputte Datei → Standardwerte.
+- Autostart: `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, Wert `DisplaySwitcher`, Argument `--tray`.
+- Nur eine Instanz (Mutex `Local\DisplaySwitcher.SingleInstance`).
+- Hardware nur über `IMonitorControl`, Registry nur über `IRunKey`. Logik in `Core/` kennt weder
+  WinForms noch `MonDdc`.
+
+Befehle (im Repo-Root):
+
+```
+dotnet build DisplaySwitcher.slnx
+dotnet test DisplaySwitcher.slnx
+```
+
+`publish.cmd` (Doppelklick) erzeugt die feste Kopie für den Alltag: `dist\DisplaySwitcher.exe`,
+eine einzelne Exe (Single-File, framework-abhängig, ca. 700 KB). Bricht ab, wenn die App läuft.
+Der Autostart sollte auf diese Exe zeigen, nicht auf die Debug-Exe. `dist/` ist ignoriert.
+
+Die Exe braucht die .NET 10 Desktop Runtime. Läuft die App, schlägt `build` wegen gesperrter
+Exe fehl: vorher über das Tray-Menü beenden.
+
+### `src/MonDdc.cs`
+
+Gemeinsame C#-Klasse (P/Invoke auf `user32.dll` und `dxva2.dll`). Die App bindet sie als Link ein,
+die Skripte laden sie mit `Add-Type -Path (Join-Path $PSScriptRoot '..\src\MonDdc.cs')`.
+**Muss C# 5 und ASCII bleiben** (Compiler von PowerShell 5.1). Ihre Nullable-Warnungen sind
+per `.editorconfig` nur für diese Datei abgeschaltet (kein `#nullable` möglich).
+
+- `MonDdc.List()` liefert alle aktiven Monitore als `MonInfo` (Nr, HMonitor, DeviceName, EdidId, Größe, Primary).
+- `MonDdc.Find(edidId, out deviceName)` sucht das `HMONITOR` zu einer EDID-ID.
+- `MonDdc.Read` / `MonDdc.Write` lesen bzw. schreiben einen VCP-Wert.
+- `MonDdc.Capabilities` liest den MCCS-Capabilities-String (dauert ca. 1–2 s).
+
+### Skripte (`scripts/`)
+
 - `Monitor-Interaktiv.ps1` + `Interaktiv.cmd`: Testmenü in einer Schleife. Monitor wählen,
   dann Eingang wählen (Standardliste, Werte aus den Capabilities oder eigener Hex-Wert).
   Findet den Monitor nach jedem Schritt neu; ist er weg, geht es zurück zur Monitorliste.
@@ -50,8 +96,7 @@ den Device-Namen (`\\.\DISPLAY1`, `\\.\DISPLAY2`), nicht über die EDID-ID.
     `-MonitorId` (Standard `AOCB437`).
   - Exit-Codes: `0` = OK bzw. schon auf Ziel, `1` = Monitor nicht gefunden, `2` = DDC-Fehler.
 - `Switch2.cmd`: Doppelklick-Starter, schaltet auf HDMI1 (Switch 2) und schließt nach 3 Sekunden.
-- `DP.cmd`: Doppelklick-Starter, schaltet zurück auf DP, wartet mit `pause` auf eine Taste
-  (damit Fehlermeldungen lesbar bleiben).
+- `DP.cmd`: Doppelklick-Starter, schaltet zurück auf DP, wartet mit `pause` auf eine Taste.
 
 ## Hinweis zum Verlust des Monitors
 
@@ -62,27 +107,27 @@ OSD-Taste der Rückweg.
 
 ## Konventionen
 
-- Zielplattform: Windows 11, **Windows PowerShell 5.1** (`powershell.exe`). Kein PowerShell-7-only-Code.
-- Keine externen Abhängigkeiten (kein ControlMyMonitor, keine Module). Native Aufrufe über `Add-Type`.
-- Benutzermeldungen und Kommentare auf Deutsch, **ohne Umlaute** in `.ps1`/`.cmd`
-  (`ae`, `oe`, `ue`, `ss`). Grund: PowerShell 5.1 liest Dateien ohne BOM als ANSI.
+- Zielplattform: Windows 11. App: .NET 10 (`net10.0-windows`), WinForms. Skripte:
+  **Windows PowerShell 5.1** (`powershell.exe`), kein PowerShell-7-only-Code.
+- Abhängigkeiten klein halten. App: nur `System.Management` (WMI-Modellnamen); Tests: xUnit.
+  Kein ControlMyMonitor o. Ä.
+- Texte auf Deutsch. App-Code (UTF-8) darf Umlaute enthalten. In `.ps1`/`.cmd` und
+  `src/MonDdc.cs` **keine Umlaute** (`ae`, `oe`, `ue`, `ss`): PowerShell 5.1 liest Dateien ohne BOM als ANSI.
 - `.cmd`-Starter rufen das Skript immer mit `-NoProfile -ExecutionPolicy Bypass -File "%~dp0..."` auf.
-- Eingangswerte nur in der Tabelle `$Eingaenge` pflegen, nicht im Code verstreuen.
-- Neue Funktionen als Parameter oder als eigenes Skript ergänzen. Neue DDC-Funktionen in
-  `MonDdc.cs` ergänzen, nicht in einzelnen Skripten duplizieren.
+- Neue DDC-Funktionen in `MonDdc.cs` ergänzen, nicht duplizieren.
+- Neue Logik in `Core/` mit Tests (Test zuerst). UI und `Platform/` bleiben dünn.
 
 ## Testen
 
-Es gibt keine automatischen Tests. Jede Änderung wirkt auf echte Hardware.
-
-1. Gefahrlos prüfen: `.\Monitor3-Umschalten.ps1 -Info` (liest nur den aktuellen Eingang).
-2. Umschalten nur testen, wenn der Benutzer zustimmt. Der Agent sieht den Monitor nicht und
-   sieht nicht, was auf dem Bildschirm passiert.
-3. Exit-Codes nach Änderungen prüfen (`$LASTEXITCODE`).
+1. `dotnet test DisplaySwitcher.slnx`: Logik (Einstellungen, Hex-Werte, Monitor-Zuordnung,
+   Umschalten mit Fake-Hardware, Autostart mit Fake-Registry).
+2. Hardware gefahrlos prüfen: `scripts\Monitor3-Umschalten.ps1 -Info` (liest nur).
+3. Umschalten nur testen, wenn der Benutzer zustimmt. Der Agent sieht den Monitor nicht.
+4. UI wird von Hand getestet.
 
 ## Ausbauideen
 
-- Globaler Hotkey oder Tray-Icon für schnelles Umschalten (Toggle DP/HDMI1).
+- Globaler Hotkey (Toggle PC/Switch 2).
 - Weitere VCP-Codes: Helligkeit (`0x10`), Kontrast (`0x12`), Lautstärke (`0x62`), Power (`0xD6`).
 - Profile je Quelle (z. B. Switch 2: andere Helligkeit, Lautstärke).
 - Windows-Anzeigekonfiguration mitschalten (Monitor 3 deaktivieren/aktivieren, Fenster verschieben).

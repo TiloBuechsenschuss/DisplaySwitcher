@@ -10,7 +10,7 @@
 #>
 
 $ErrorActionPreference = 'Stop'
-if (-not ('MonDdc' -as [type])) { Add-Type -Path (Join-Path $PSScriptRoot 'MonDdc.cs') }
+if (-not ('MonDdc' -as [type])) { Add-Type -Path (Join-Path $PSScriptRoot '..\src\MonDdc.cs') }
 
 # MCCS-Standardwerte fuer VCP 0x60 (Input Source). Hersteller weichen teils ab:
 # im Zweifel im Menue "Capabilities lesen" waehlen.

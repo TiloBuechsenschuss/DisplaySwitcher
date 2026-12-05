@@ -1,0 +1,8 @@
+root = true
+
+# Shared with PowerShell 5.1 (C# 5 compiler): no #nullable possible there,
+# so silence the nullable warnings for this one file only.
+[src/MonDdc.cs]
+dotnet_diagnostic.CS8603.severity = none
+dotnet_diagnostic.CS8618.severity = none
+dotnet_diagnostic.CS8625.severity = none

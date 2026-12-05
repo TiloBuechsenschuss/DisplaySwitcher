@@ -10,3 +10,9 @@ $RECYCLE.BIN/
 
 # Windows shortcuts
 *.lnk
+### .NET
+bin/
+dist/
+obj/
+.vs/
+*.user

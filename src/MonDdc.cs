@@ -1,6 +1,6 @@
 // MonDdc.cs
-// Gemeinsame DDC/CI-Hilfsklasse fuer alle Skripte im Repo.
-// Laden mit:  Add-Type -Path (Join-Path $PSScriptRoot 'MonDdc.cs')
+// Gemeinsame DDC/CI-Hilfsklasse fuer die Skripte (scripts/) und die App (src/DisplaySwitcher).
+// Laden aus scripts/:  Add-Type -Path (Join-Path $PSScriptRoot '..\src\MonDdc.cs')
 // Muss mit dem C#-5-Compiler von Windows PowerShell 5.1 kompilieren (kein $"...", kein "out var").
 
 using System;
